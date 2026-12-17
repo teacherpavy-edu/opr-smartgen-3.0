@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="ms"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; frame-src https://script.google.com https://*.googleusercontent.com; script-src 'sha256-elgCVM/B0pDVpTtpWAUrIhEade8yvL9qPNUkkgukbWQ='; form-action 'none'; base-uri 'none'">
+<title>OPR SMARTGEN 3.0 | Ruang kerja sekolah</title>
+<style>
+*{box-sizing:border-box}body{font:16px/1.5 system-ui,sans-serif;margin:0;background:#f1f5f9;color:#102743}
+[hidden]{display:none!important}#start{min-height:100dvh;display:grid;place-items:center;padding:16px}
+form{width:min(520px,100%);background:white;border-radius:18px;border:1px solid #d7e4e8;box-shadow:0 18px 60px #112b4512;overflow:hidden}
+header{background:#102743;color:white;padding:24px 28px;display:flex;align-items:center;gap:14px}
+header b{display:grid;place-items:center;background:#cef5ef;color:#102743;width:54px;height:54px;border-radius:14px}
+h1,h2,p{margin:0}h1{font-size:20px}header small{color:#c8dee7}h2{font-size:21px}section{padding:26px}p{font-size:14px;color:#495e72;margin:10px 0 20px}
+label{display:block;font-weight:650;font-size:14px}input[type=url],button{font:inherit;border-radius:9px;border:1px solid #b3c6d4;padding:12px;width:100%;margin:7px 0 13px}
+button{background:#087b77;color:white;cursor:pointer;font-weight:700;border:0;margin-top:18px}
+button:disabled{opacity:.65;cursor:wait}button:focus-visible,input:focus-visible{outline:3px solid #3a9cc8}label.keep{font-weight:400}
+#state{margin:0;color:#225b63}#state.bad{color:#91351a}#work{position:fixed;inset:0;height:100%;width:100%;border:none;background:white}
+</style></head>
+<body>
+<main id="start">
+<form id="open">
+<header><b>OPR</b><div><h1>SMARTGEN 3.0</h1><small>Ruang kerja sekolah · Rintis</small></div></header>
+<section><h2>Buka SMARTGEN 3.0</h2>
+<p>Gunakan pautan Google Apps Script yang diberikan oleh pentadbir sekolah. Pastikan cikgu sudah log masuk ke akaun Google sekolah.</p>
+<label for="url">Pautan aplikasi web</label>
+<input required id="url" type="url" placeholder="https://script.google.com/…/exec" autocomplete="off" spellcheck="false">
+<label class="keep"><input type="checkbox" id="remember"> Ingat pautan pada peranti peribadi ini</label>
+<button id="enter" type="submit">Buka SMARTGEN</button>
+<p id="state" role="status">Mikrofon hanya digunakan selepas cikgu memulakan ujian atau dikte.</p>
+</section></form></main>
+<iframe hidden id="work" title="Ruang kerja OPR SMARTGEN 3.0" referrerpolicy="no-referrer" allow="microphone 'none'; camera 'none'"></iframe>
+<script>(() => {
+  'use strict';
+  const $=id=>document.getElementById(id);
+  const state=$('state'),work=$('work'),enter=$('enter'),url=$('url'),keep=$('remember');
+  const status=(msg,bad=false)=>{state.textContent=msg;state.className=bad?'bad':'';};
+  if(window.top!==window||location.origin!=='https://teacherpavy-edu.github.io'||!['/opr-smartgen-3.0/','/opr-smartgen-3.0/index.html'].includes(location.pathname)){
+    enter.disabled=true;
+    status('Buka halaman SMARTGEN melalui GitHub Pages cikgu secara terus.',true);
+    $('open').onsubmit=e=>e.preventDefault();return;
+  }
+  const key='opr-smartgen-3.0.sgv35.link';
+  const clean=raw=>{
+    try {
+      const u=new URL(raw.trim());
+      if(u.origin==='https://script.google.com'&&!u.username&&!u.password&&/^\/(?:a\/macros\/[\w.-]+|macros)(?:\/u\/\d+)?\/s\/[\w-]+\/exec\/?$/.test(u.pathname))return u.origin+u.pathname.replace(/\/$/,'');
+    }catch(_){}
+    return '';
+  };
+  try{url.value=clean(localStorage.getItem(key)||'');keep.checked=!!url.value;}catch(_){}
+  keep.onchange=()=>{if(!keep.checked){try{localStorage.removeItem(key);}catch(_){}}};
+  let inProgress=false,paired=null,peer=null,wait,route='';
+  const allowed=e=>{
+    if(!e.source||e.source===window||e.ports?.length!==1)return false;
+    if(!/^https:\/\/(?:[a-z0-9-]+-)?script\.googleusercontent\.com$/.test(e.origin)&&e.origin!=='https://script.google.com')return false;
+    try{
+      let w=e.source;
+      for(let i=0;i<8&&w!==window;i++){if(w===work.contentWindow)return true;w=w.parent;}
+    }catch(_){}
+    return false;
+  };
+  $('open').onsubmit=e=>{
+    e.preventDefault();if(inProgress||paired)return;
+    route=clean(url.value);
+    if(!route){status('Gunakan pautan Google Apps Script versi 3.0 yang berakhir dengan /exec.',true);return;}
+    enter.disabled=true;url.disabled=true;inProgress=true;
+    status('Menyemak sambungan dan akses akaun Google…');
+    wait=setTimeout(()=>{
+      inProgress=false;enter.disabled=false;url.disabled=false;
+      if(peer)peer.port.close();peer=null;
+      work.removeAttribute('src');
+      status('Sambungan belum berjaya. Semak akaun Google, pautan /exec dan versi 3C.5. Log masuk Google atau sekatan kuki mungkin menghalang paparan. Kekalkan akses peribadi.',true);
+    },30000);
+    work.src=route+'?sgvoice=35';
+  };
+  window.addEventListener('message',e=>{
+    if(!inProgress||peer||e.data?.kind!=='SG_REGISTER_35'||!allowed(e))return;
+    const link=peer={port:e.ports[0],win:e.source,origin:e.origin};
+    link.port.onmessage=m=>{
+      if(m.data!=='SG_STARTED_35'||peer!==link||!inProgress)return;
+      clearTimeout(wait);paired=link;link.port.close();inProgress=false;
+      try{if(keep.checked)localStorage.setItem(key,route);else localStorage.removeItem(key);}catch(_){}
+      $('start').hidden=true;work.hidden=false;
+    };
+    link.port.postMessage('SG_ACCEPT_35');
+  });
+  const tag='sg-voice-35';
+  if(document.getElementById(tag))return 'on';
+  const host=document.createElement('div');
+  host.id=tag;
+  Object.assign(host.style,{position:'fixed',zIndex:'2147483647',top:'15px',right:'16px',width:'min(390px, calc(100vw - 32px))',display:'none'});
+  const root=host.attachShadow({mode:'closed'});
+  const create=(kind,parent,text,style)=>{
+    const e=document.createElement(kind);
+    e.textContent=text; Object.assign(e.style,style||{});parent.append(e);return e;
+  };
+  const card=create('section',root,'',{font:'15px/1.45 system-ui,sans-serif',borderRadius:'16px',background:'#112b45',color:'white',padding:'18px',boxShadow:'0 6px 32px #001b3640',border:'1px solid #316079'});
+  create('div',card,'OPR SMARTGEN    /    SUARA',{fontSize:'11px',fontWeight:'700',letterSpacing:'1.6px',color:'#7de8d8'});
+  const title=create('div',card,'',{fontWeight:'700',fontSize:'18px',margin:'6px 0',overflowWrap:'anywhere'});
+  const msg=create('div',card,'',{fontSize:'13px',color:'#e4eff7'});
+  msg.setAttribute('role','status');
+  const actions=create('div',card,'',{display:'flex',gap:'8px',marginTop:'14px'});
+  const btn={border:'0',padding:'10px 14px',borderRadius:'9px',font:'600 14px system-ui',cursor:'pointer',color:'#102e42'};
+  const main=create('button',actions,'',{...btn,background:'#87ead9',flex:'1'});
+  const cancel=create('button',actions,'Batal',{...btn,background:'#f2f6fa'});
+  document.body.append(host);
+  let current=null;
+  function finish(s,type,info){
+    if(current!==s)return;
+    current=null;clearTimeout(s.timer);host.style.display='none';
+    if(s.rec){try{s.rec.abort();}catch(_){}}
+    s.port.postMessage({type,info});s.port.close();
+  }
+  const abort=()=>{if(current)finish(current,'cancel');};
+  cancel.onclick=abort;
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)abort();});
+  window.addEventListener('pagehide',abort);
+  window.addEventListener('keydown',e=>{if(e.key==='Escape')abort();});
+  function limit(s,ms){clearTimeout(s.timer);s.timer=setTimeout(()=>finish(s,'error','timeout'),ms);}
+  function stop(s){
+    if(current!==s||s.ending)return;
+    if(!s.rec)return finish(s,'cancel');
+    s.ending=true;main.disabled=true;main.textContent='Melengkapkan teks…';limit(s,4500);
+    try{s.rec.stop();}catch(_){finish(s,'error','stop');}
+  }
+  main.onclick=async e=>{
+    const s=current;
+    if(!s||!e.isTrusted||document.hidden)return;
+    if(s.rec)return stop(s);
+    if(s.busy)return;
+    s.busy=true;main.disabled=true;main.textContent='Menunggu izin…';
+    msg.textContent='Pilih Benarkan jika Chrome meminta izin mikrofon.';
+    limit(s,60000);
+    try{
+      if(s.test){
+        const stream=await navigator.mediaDevices.getUserMedia({audio:true,video:false});
+        try{stream.getTracks().forEach(t=>t.stop());}finally{finish(s,'tested');}
+        return;
+      }
+      const R=window.SpeechRecognition||window.webkitSpeechRecognition;
+      const rec=s.rec=new R();
+      rec.lang=s.lang;rec.continuous=true;rec.interimResults=true;rec.maxAlternatives=1;
+      rec.onstart=()=>{
+        if(current!==s||s.ending)return;
+        s.port.postMessage({type:'start'});main.disabled=false;main.textContent='Henti';
+        msg.textContent='Sedang mendengar. Teks akan masuk ke medan yang dipilih.';
+        limit(s,120000);
+      };
+      rec.onresult=event=>{
+        if(current!==s)return;
+        for(let i=event.resultIndex||0;i<event.results.length;i++){
+          const r=event.results[i],text=String(r[0]?.transcript||'').trim();
+          if(text)s.port.postMessage({type:'speech',i,final:!!r.isFinal,text});
+        }
+      };
+      rec.onerror=event=>finish(s,'error',event.error);
+      rec.onend=()=>{s.rec=null;finish(s,'done');};
+      rec.start();
+    }catch(err){finish(s,'error',err.name||'unknown');}
+  };
+  window.addEventListener('message',e=>{
+    if(!paired||e.source!==paired.win||e.origin!==paired.origin||e.data?.kind!=='SG_VOICE_35'||!allowed(e))return;
+    const {lang,label,test}=e.data,port=e.ports[0];
+    if(!['ms-MY','ta-IN','en-MY'].includes(lang)||typeof label!=='string'||label.length>96||typeof test!=='boolean')return;
+    function reject(info){port.postMessage({type:'error',info});port.close();}
+    if(current||document.hidden)return reject('busy');
+    const policy=document.permissionsPolicy||document.featurePolicy;
+    if(policy?.allowsFeature?.('microphone')===false)return reject('policy');
+    if(!window.isSecureContext||(!test&&!(window.SpeechRecognition||window.webkitSpeechRecognition))||(test&&!navigator.mediaDevices?.getUserMedia))return reject('unsupported');
+
+    const s=current={port,lang,test};
+    port.onmessage=event=>{
+      if(current!==s)return;
+      if(event.data==='stop')stop(s);
+      if(event.data==='cancel')abort();
+    };
+    limit(s,45000);
+    title.textContent=test?'Uji mikrofon':label+' · '+lang;
+    msg.textContent=test?'Ujian membuka mikrofon seketika dan menutupnya tanpa menyimpan audio.':'Chrome mungkin menghantar audio kepada perkhidmatan pengecaman suara. Elakkan maklumat peribadi murid.';
+    main.textContent=test?'Mulakan ujian':'Mula bercakap';main.disabled=false;
+    actions.style.display='flex';host.style.display='block';
+    port.postMessage({type:'ready'});
+  });
+
+})();
+</script>
+</body></html>
